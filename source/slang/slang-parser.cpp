@@ -3886,7 +3886,10 @@ static DeclBase* ParseDeclaratorDecl(
         // the semantic visitor, and must not report the name as undefined.
         //
         // `CompleteDecl` will not add it a second time; see there.
-        AddMember(containerDecl, varDecl);
+        if (!as<GenericDecl>(containerDecl))
+        {
+            AddMember(containerDecl, varDecl);
+        }
         if (parser->semanticsVisitor && parser->getStage() == ParsingStage::Body)
         {
             varDecl->checkState = DeclCheckState::ReadyForParserLookup;
