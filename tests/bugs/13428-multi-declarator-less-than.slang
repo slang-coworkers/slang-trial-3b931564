@@ -20,6 +20,12 @@ void computeMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     // Also when the reference sits inside a larger expression.
     int a = outputBuffer[0], b = a + (j < 2);
 
+    // A multi-declarator for-statement initializer parses through the
+    // same loop.
+    int forSum = 0;
+    for (int i = 0, n = i < 3; i < n + 5; i++)
+        forSum += i;
+
     // Previously working forms must keep compiling.
     int c = j, d = (c) < 2;
     int e = j > 2;
