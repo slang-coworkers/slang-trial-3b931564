@@ -3877,6 +3877,21 @@ static DeclBase* ParseDeclaratorDecl(
         VarDeclBase* varDecl = CreateVarDeclForContext(parser->astBuilder, containerDecl);
         CompleteVarDecl(parser, varDecl, declaratorInfo);
 
+        // A declarator's name is in scope from the end of its own declarator,
+        // like in C, so the initializers of the declarators that follow it in
+        // this statement can use it. Put the declaration into its lexical
+        // parent now, so that parser-time lookups can see it too: during
+        // deferred body parsing, deciding whether a `<` in the next
+        // initializer starts generic arguments checks the preceding term with
+        // the semantic visitor, and must not report the name as undefined.
+        //
+        // `CompleteDecl` will not add it a second time; see there.
+        AddMember(containerDecl, varDecl);
+        if (parser->semanticsVisitor && parser->getStage() == ParsingStage::Body)
+        {
+            varDecl->checkState = DeclCheckState::ReadyForParserLookup;
+        }
+
         declGroupBuilder.addDecl(varDecl);
 
         // end of the sequence?
@@ -5876,8 +5891,21 @@ static void CompleteDecl(
 
         if (!as<GenericDecl>(containerDecl))
         {
-            // Make sure the decl is properly nested inside its lexical parent
-            AddMember(containerDecl, decl);
+            // Make sure the decl is properly nested inside its lexical parent.
+            // A declaration may already sit in that parent: a declarator of a
+            // statement with several declarators is added as soon as it is
+            // parsed, so that parser-time lookups can find it while the
+            // statement's later declarators are still being parsed (see
+            // `ParseDeclaratorDecl`). Such a declaration must not be added a
+            // second time, or lookups would see it as an overload of itself.
+            //
+            // `parentDecl` alone is not proof of membership: scope wiring
+            // (`pushScopeAndSetParent`) sets it for declarations that have not
+            // been added yet, so the check is limited to the declarator case.
+            if (!(as<VarDeclBase>(decl) && decl->parentDecl == containerDecl))
+            {
+                AddMember(containerDecl, decl);
+            }
 
             // As a special case, if we are adding an unscoped enum to container, we should also
             // create static const decls for each enum case and add them to the container.
