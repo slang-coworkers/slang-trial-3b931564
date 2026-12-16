@@ -7,7 +7,7 @@
 
 //TEST:COMPARE_COMPUTE(filecheck-buffer=CHECK):-cpu -output-using-type
 
-//TEST_INPUT:ubuffer(data=[5 0 0 0 0 0 0 0], stride=4):out,name=outputBuffer
+//TEST_INPUT:ubuffer(data=[5 0 0 0 0 0 0 0 0 0], stride=4):out,name=outputBuffer
 RWStructuredBuffer<int> outputBuffer;
 
 [numthreads(1, 1, 1)]
@@ -17,8 +17,11 @@ void computeMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     // before `<`, in a later initializer of the same declaration statement.
     int j = outputBuffer[0], k = j < 2;
 
-    // Also when the reference sits inside a larger expression.
-    int a = outputBuffer[0], b = a + (j < 2);
+    // Also when the reference sits inside a larger expression, and on a
+    // declarator whose shared modifiers are attached only after the
+    // statement finishes parsing.
+    int a = outputBuffer[0], b = a + (a < 2);
+    const int c0 = 5, c1 = c0 < 2;
 
     // A multi-declarator for-statement initializer parses through the
     // same loop.
@@ -40,5 +43,7 @@ void computeMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     outputBuffer[4] = f; // CHECK: 0
     outputBuffer[5] = g; // CHECK: 10
     outputBuffer[6] = h; // CHECK: 5
-    outputBuffer[7] = k + e; // CHECK: 1
+    outputBuffer[7] = c1; // CHECK: 0
+    outputBuffer[8] = forSum; // CHECK: 15
+    outputBuffer[9] = k + e; // CHECK: 1
 }
